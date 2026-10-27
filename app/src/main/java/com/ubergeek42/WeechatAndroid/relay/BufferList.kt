@@ -169,7 +169,7 @@ object BufferList {
         if ("irc_311" in tags) pendingWhoisText[bufferPointer] = StringBuilder()
         val accumulated = pendingWhoisText.getOrPut(bufferPointer) { StringBuilder() }
         if (accumulated.isNotEmpty()) accumulated.append("\n")
-        accumulated.append(line.ircLikeString)
+        accumulated.append(line.getIrcLikeString())
 
         if ("irc_318" in tags) {
             pendingWhoisText.remove(bufferPointer)
@@ -437,6 +437,10 @@ object BufferList {
         }
 
         return handlers
+    }
+
+    @JvmStatic fun clearPrecomputedLayoutsEtcForAllBuffers() {
+        buffers.forEach { it.clearPrecomputedLayoutsEtc() }
     }
 
     private class LineListingHandler(private val bufferPointer: Long) : HdataHandler {
