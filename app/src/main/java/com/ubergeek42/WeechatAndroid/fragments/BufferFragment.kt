@@ -22,17 +22,25 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.PopupMenu
 import android.widget.TextView
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
 import androidx.annotation.AnyThread
 import androidx.annotation.MainThread
+import androidx.annotation.RequiresApi
 import androidx.annotation.WorkerThread
 import androidx.core.view.MenuCompat
 import androidx.core.view.forEach
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.ItemDecoration
+import cats.Name
+import cats.Suffix
+import cats.Trace
+import cats.trace
 import com.ubergeek42.WeechatAndroid.R
 import com.ubergeek42.WeechatAndroid.Weechat
 import com.ubergeek42.WeechatAndroid.WeechatActivity
@@ -77,7 +85,6 @@ import com.ubergeek42.WeechatAndroid.utils.equalsIgnoringUselessSpans
 import com.ubergeek42.WeechatAndroid.utils.indexOfOrElse
 import com.ubergeek42.WeechatAndroid.utils.makeCopyWithoutUselessSpans
 import com.ubergeek42.WeechatAndroid.utils.ulet
-import com.ubergeek42.WeechatAndroid.views.OnBackGestureListener
 import com.ubergeek42.WeechatAndroid.views.OnJumpedUpWhileScrollingListener
 import com.ubergeek42.WeechatAndroid.views.calculateApproximateWeaselWidth
 import com.ubergeek42.WeechatAndroid.views.hideSoftwareKeyboard
@@ -86,12 +93,8 @@ import com.ubergeek42.WeechatAndroid.views.jumpThenSmoothScrollCentering
 import com.ubergeek42.WeechatAndroid.views.onSystemBarsAndImeInsetsChanged
 import com.ubergeek42.WeechatAndroid.views.scrollToPositionWithOffsetFix
 import com.ubergeek42.WeechatAndroid.views.showSoftwareKeyboard
-import com.ubergeek42.WeechatAndroid.views.updateMargins
 import com.ubergeek42.WeechatAndroid.views.snackbar.showSnackbar
-import com.ubergeek42.cats.Cat
-import com.ubergeek42.cats.CatD
-import com.ubergeek42.cats.Kitty
-import com.ubergeek42.cats.Root
+import com.ubergeek42.WeechatAndroid.views.updateMargins
 import com.ubergeek42.weechat.ColorScheme
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.EventBus
@@ -111,8 +114,9 @@ interface BufferFragmentContainer {
 }
 
 
+@Name("BF")
 class BufferFragment : Fragment(), BufferEye {
-    @Root private val kitty: Kitty = Kitty.make("BF")
+    @Suffix var suffix = "?"
 
     var pointer: Long = 0
 
@@ -137,10 +141,8 @@ class BufferFragment : Fragment(), BufferEye {
     @MainThread override fun setArguments(args: Bundle?) {
         super.setArguments(args)
         pointer = requireArguments().getLong(POINTER_KEY)
-        BufferList.findByPointer(pointer)?.let {
-            buffer = it
-            kitty.setPrefix(it.shortName)
-        } ?: kitty.setPrefix(Utils.pointerToString(pointer))
+        BufferList.findByPointer(pointer)?.let { buffer = it }
+        suffix = buffer?.shortName ?: Utils.pointerToString(pointer)
         uploadManager = UploadManager.forBuffer(pointer)
     }
 
@@ -148,12 +150,13 @@ class BufferFragment : Fragment(), BufferEye {
     ///////////////////////////////////////////////////////////////////////////////////// life cycle
     ////////////////////////////////////////////////////////////////////////////////////////////////
 
-    @MainThread @Cat override fun onAttach(context: Context) {
+    @MainThread @Trace override fun onAttach(context: Context) {
         super.onAttach(context)
         container = context as BufferFragmentContainer
+        registerUnregisterSearchBarOnBackInvokedCallback()
     }
 
-    @MainThread @Cat override fun onCreate(savedInstanceState: Bundle?) {
+    @MainThread @Trace override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         savedInstanceState?.let {
@@ -162,7 +165,7 @@ class BufferFragment : Fragment(), BufferEye {
         }
     }
 
-    @MainThread @Cat override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
+    @MainThread @Trace override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
                                                savedInstanceState: Bundle?): View {
         val ui = ChatviewMainBinding.inflate(inflater).also { this.ui = it }
 
@@ -264,13 +267,13 @@ class BufferFragment : Fragment(), BufferEye {
         return ui.root
     }
 
-    @MainThread @Cat override fun onDestroyView() {
+    @MainThread @Trace override fun onDestroyView() {
         super.onDestroyView()
         ui = null
         linesAdapter = null
     }
 
-    @MainThread @Cat override fun onResume() = ulet(ui) { ui ->
+    @MainThread @Trace override fun onResume() = ulet(ui) { ui ->
         super.onResume()
         ui.tabButton.visibility = if (P.showTab) View.VISIBLE else View.GONE
         EventBus.getDefault().register(this)
@@ -284,7 +287,7 @@ class BufferFragment : Fragment(), BufferEye {
         uploadManager?.observer = uploadObserver   // this will resume ui for any uploads that are still running
     }
 
-    @MainThread @Cat override fun onPause() {
+    @MainThread @Trace override fun onPause() {
         super.onPause()
         uploadManager?.observer = null
         lastUploadStatus = null         // setObserver & afterTextChanged2 will fix this
@@ -294,8 +297,9 @@ class BufferFragment : Fragment(), BufferEye {
         setPendingInputForParallelFragments()
     }
 
-    @MainThread @Cat override fun onDetach() {
+    @MainThread @Trace override fun onDetach() {
         container = null
+        registerUnregisterSearchBarOnBackInvokedCallback()
         super.onDetach()
     }
 
@@ -310,10 +314,10 @@ class BufferFragment : Fragment(), BufferEye {
     ////////////////////////////////////////////////////////////////////////////////////////////////
 
     enum class ChangedState { BufferAttachment, PagerFocus, FullVisibility, LinesListed }
-    @MainThread @Cat(linger = true) fun onVisibilityStateChanged(changedState: ChangedState)
+    @MainThread @Trace fun onVisibilityStateChanged(changedState: ChangedState): Unit
             = ulet(container, buffer) { container, buffer ->
         if (!buffer.linesAreReady()) return
-        kitty.trace("proceeding!")
+        trace { "proceeding!" }
 
         val watchedKey = if (container is WeechatActivity) "main-activity" else "bubble-activity"
         val watched = attachedToBuffer && focusedInViewPager && !container.isPagerNoticeablyObscured
@@ -334,10 +338,13 @@ class BufferFragment : Fragment(), BufferEye {
 
     // called by MainPagerAdapter
     // if true the page is the main in the adapter; called when sideways scrolling is complete
+    @Suppress("DEPRECATION") // setUserVisibleHint. TODO Don't use this
+    @Deprecated("Overridden method deprecated")
     @MainThread override fun setUserVisibleHint(focused: Boolean) {
         super.setUserVisibleHint(focused)
         this.focusedInViewPager = focused
         onVisibilityStateChanged(ChangedState.PagerFocus)
+        registerUnregisterSearchBarOnBackInvokedCallback()
     }
 
     ////////////////////////////////////////////////////////////////////////////////////////////////
@@ -350,7 +357,7 @@ class BufferFragment : Fragment(), BufferEye {
     // this can be forced to always run in background, but then it would run after onStart()
     // if the fragment hasn't been initialized yet, that would lead to a bit of flicker
     @Subscribe(sticky = true, threadMode = ThreadMode.MAIN)
-    @MainThread @Cat fun onEvent(event: StateChangedEvent) {
+    @MainThread @Trace fun onEvent(event: StateChangedEvent) {
         val connectedToRelay = event.state.contains(RelayService.STATE.LISTED)
         val oldBuffer = buffer
 
@@ -387,7 +394,7 @@ class BufferFragment : Fragment(), BufferEye {
     // so we only set adapter's buffer if lines are ready for the current buffer.
     // if they're not, the adapter will be using the old buffer, if any, until onLinesListed is run.
     // todo make sure that this behaves fine on slow connections
-    @MainThread @Cat private fun attachToBuffer() = ulet(buffer) { buffer ->
+    @MainThread @Trace private fun attachToBuffer() = ulet(buffer) { buffer ->
         buffer.addBufferEye(this)
         if (buffer.linesAreReady()) linesAdapter?.buffer = buffer
         linesAdapter?.loadLinesWithoutAnimation()
@@ -396,7 +403,7 @@ class BufferFragment : Fragment(), BufferEye {
     }
 
     // buffer might be null if we are closing fragment that is not connected
-    @MainThread @Cat private fun detachFromBuffer() {
+    @MainThread @Trace private fun detachFromBuffer() {
         attachedToBuffer = false
         onVisibilityStateChanged(ChangedState.BufferAttachment)
         buffer?.removeBufferEye(this)
@@ -477,7 +484,7 @@ class BufferFragment : Fragment(), BufferEye {
                 savedInstanceState.getInt(KEY_INVISIBLE_PIXELS))
     }
 
-    private fun recordRecyclerViewState() = ulet(ui?.chatLines) { lines ->
+    private fun recordRecyclerViewState(): Unit = ulet(ui?.chatLines) { lines ->
         recyclerViewState = if (lines.onBottom) {
             null
         } else {
@@ -488,7 +495,7 @@ class BufferFragment : Fragment(), BufferEye {
         }
     }
 
-    private fun applyRecyclerViewState() = ulet(recyclerViewState, ui?.chatLines, linesAdapter) {
+    private fun applyRecyclerViewState(): Unit = ulet(recyclerViewState, ui?.chatLines, linesAdapter) {
             state, lines, adapter ->
         val position = adapter.findPositionByPointer(state.lastChildPointer)
         if (position == -1) return
@@ -630,7 +637,7 @@ class BufferFragment : Fragment(), BufferEye {
     private var uploadManager: UploadManager? = null
     private var lastUploadStatus: UploadStatus? = null
 
-    @CatD @MainThread fun setUploadStatus(uploadStatus: UploadStatus) = ulet(ui) { ui ->
+    @Trace @MainThread fun setUploadStatus(uploadStatus: UploadStatus): Unit = ulet(ui) { ui ->
         if (uploadStatus == lastUploadStatus) return
         lastUploadStatus = uploadStatus
 
@@ -651,7 +658,7 @@ class BufferFragment : Fragment(), BufferEye {
     }
 
     // show indeterminate progress in the end, when waiting for the server to produce a response
-    @CatD @MainThread fun setUploadProgress(ratio: Float) {
+    @Trace @MainThread fun setUploadProgress(ratio: Float) {
         ui?.uploadProgressBar?.apply {
             if (ratio < 0) {
                 visibility = View.INVISIBLE
@@ -709,7 +716,8 @@ class BufferFragment : Fragment(), BufferEye {
         }
     }
 
-    @Cat override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    @Deprecated("Overridden method deprecated")
+    @Trace override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (resultCode == Activity.RESULT_OK) {
             try {
                 getShareObjectFromIntent(requestCode, data)?.let {
@@ -767,6 +775,7 @@ class BufferFragment : Fragment(), BufferEye {
         container.updateMenuItems()
     }
 
+    @Deprecated("Overridden method deprecated")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         if (requestCode == WRITE_PERMISSION_REQUEST_FOR_CAMERA &&
                 grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
@@ -820,15 +829,6 @@ class BufferFragment : Fragment(), BufferEye {
                 if (actionId == EditorInfo.IME_ACTION_SEARCH) ui.searchUpButton.performClick()
                 false
             }
-
-            onBackGestureListener = OnBackGestureListener {
-                return@OnBackGestureListener if (ui.searchBar.visibility == View.VISIBLE) {
-                    searchEnableDisable(enable = false)
-                    true
-                } else {
-                    false
-                }
-            }
         }
 
         ui.searchUpButton.setOnClickListener(searchButtonClickListener)
@@ -844,7 +844,7 @@ class BufferFragment : Fragment(), BufferEye {
         }
     }
 
-    @MainThread @Cat fun searchEnableDisable(enable: Boolean, newSearch: Boolean = false) = ulet(ui) { ui ->
+    @MainThread @Trace fun searchEnableDisable(enable: Boolean, newSearch: Boolean = false) = ulet(ui) { ui ->
         ui.searchBar.visibility = if (enable) View.VISIBLE else View.GONE
         ui.inputBar.visibility = if (enable) View.GONE else View.VISIBLE
 
@@ -864,6 +864,26 @@ class BufferFragment : Fragment(), BufferEye {
             ui.chatLines.removeItemDecoration(searchMatchDecoration)
             linesAdapter?.search = null
         }
+
+        registerUnregisterSearchBarOnBackInvokedCallback()
+    }
+
+    // This registers the callback with the same priority as IME,
+    // causing the IME react first to the back gesture.
+    fun registerUnregisterSearchBarOnBackInvokedCallback() {
+        if (Build.VERSION.SDK_INT >= 33 && isAdded) {
+            if (focusedInViewPager && ui?.searchBar?.isVisible == true) {
+                requireActivity().onBackInvokedDispatcher
+                    .registerOnBackInvokedCallback(PRIORITY_DEFAULT, searchBarOnBackInvokedCallback)
+            } else {
+                requireActivity().onBackInvokedDispatcher
+                    .unregisterOnBackInvokedCallback(searchBarOnBackInvokedCallback)
+            }
+        }
+    }
+
+    @get:RequiresApi(33) private val searchBarOnBackInvokedCallback by lazy {
+        OnBackInvokedCallback { searchEnableDisable(enable = false) }
     }
 
     private fun triggerNewSearch() = ulet(ui) { ui ->
@@ -900,7 +920,7 @@ class BufferFragment : Fragment(), BufferEye {
     // but a + that depends on true availability of lines isn't very useful if we are not
     // requesting the entirety of lines available.
     // so we only show it to indicate that we are fetching lines.
-    private fun adjustSearchNumbers() = ulet(ui) { ui ->
+    private fun adjustSearchNumbers(): Unit = ulet(ui) { ui ->
         if (!isSearchEnabled) return
         val matchIndex = matches.indexOf(focusedMatch)
         ui.searchResultNo.text = if (matchIndex == -1)

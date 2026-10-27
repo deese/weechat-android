@@ -3,7 +3,7 @@ import org.aspectj.bridge.MessageHandler
 import org.aspectj.tools.ajc.Main
 
 plugins {
-    id("com.android.library")
+    alias(libs.plugins.android.library)
 }
 
 dependencies {
@@ -17,7 +17,7 @@ dependencies {
 
 android {
     namespace = "com.ubergeek42.cats"
-    compileSdk = 34
+    compileSdk = 37
 
     defaultConfig {
         minSdk = 16
@@ -34,7 +34,6 @@ tasks.withType<JavaCompile> {
         println("weaving cats...")
 
         val args = arrayOf("-showWeaveInfo",
-                           "-1.5",
                            "-inpath", destinationDirectory.asFile.get().toString(),
                            "-aspectpath", classpath.asPath,
                            "-d", destinationDirectory.asFile.get().toString(),
@@ -57,5 +56,3 @@ tasks.withType<JavaCompile> {
         }
     }
 }
-
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)

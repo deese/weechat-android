@@ -1,18 +1,15 @@
 plugins {
-    id("com.android.application")
-    kotlin("android")
-    kotlin("kapt")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.ksp)
     alias(libs.plugins.gitversionplugin)
+    id("cats")
 }
 
 dependencies {
-    implementation(project(":cats"))
+    implementation("cats:android-runtime")
     implementation(project(":relay"))
 
-    // these two are required for logging within the relay module. todo remove?
-    implementation(libs.slf4j.api)
-    implementation(libs.androidlogger)
-
+    implementation(libs.slf4j.android)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.legacy.support.v4)
     implementation(libs.androidx.annotation) // For @Nullable/@NonNull
@@ -28,12 +25,11 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     implementation(libs.glide.glide)
-    kapt(libs.glide.compiler)
+    ksp(libs.glide.ksp)
     implementation(libs.okhttp)
 
     implementation(libs.androidx.room.runtime)
-    annotationProcessor(libs.androidx.room.compiler)
-    kapt(libs.androidx.room.compiler)
+    ksp(libs.androidx.room.compiler)
 
     implementation(libs.snakeyaml)
 
@@ -46,7 +42,6 @@ dependencies {
 
     implementation(libs.eventbus)
 
-    debugImplementation(libs.aspectj.rt)
     debugImplementation(libs.leakcanary)
 
     testImplementation(libs.junit.jupiter)
@@ -57,39 +52,27 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher) // https://stackoverflow.com/questions/79546433
 }
 
-tasks.withType<JavaCompile> {
-    options.encoding = "UTF-8"
-}
-
 android {
     namespace = "com.ubergeek42.WeechatAndroid"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         versionCode = 1_11_00
         versionName = "1.11"
 
         minSdk = 26
-        targetSdk = 35
         buildConfigField("String", "VERSION_BANNER", "\"" + versionBanner() + "\"")
 
         vectorDrawables.useSupportLibrary = true
-
-        javaCompileOptions {
-            annotationProcessorOptions {
-                arguments["room.schemaLocation"] = "$projectDir/schemas"
-                arguments["room.incremental"] = "true"
-            }
-        }
     }
 
     signingConfigs {
         create("dev") {
             try {
-                storeFile = file(project.properties["devStorefile"] as String)
-                storePassword = project.properties["devStorePassword"] as String
-                keyAlias = project.properties["devKeyAlias"] as String
-                keyPassword = project.properties["devKeyPassword"] as String
+                storeFile = file(providers.gradleProperty("devStorefile").get())
+                storePassword = providers.gradleProperty("devStorePassword").get()
+                keyAlias = providers.gradleProperty("devKeyAlias").get()
+                keyPassword = providers.gradleProperty("devKeyPassword").get()
             } catch (_: Exception) {
                 project.logger.warn("WARNING: Set the values devStorefile, devStorePassword, " +
                         "devKeyAlias, and devKeyPassword " +
@@ -133,31 +116,37 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+
+        // Needed to run Robolectric on Java 17 or higher
+        // See https://robolectric.org/getting-started/#running-with-java-17-and-higher
+        unitTests.all {
+            it.jvmArgs(
+                "--add-opens=java.base/java.lang=ALL-UNNAMED",
+                "--add-opens=java.base/java.util=ALL-UNNAMED",
+                "--add-opens=java.base/java.io=ALL-UNNAMED",
+                "--add-opens=java.base/java.net=ALL-UNNAMED",
+                "--add-opens=java.base/java.security=ALL-UNNAMED",
+                "--add-opens=java.base/java.text=ALL-UNNAMED",
+                "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED",
+                "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
+                "--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED",
+            )
+        }
+    }
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+kotlin {
+    compilerOptions {
+        // https://kotlinlang.org/docs/whatsnew22.html#preview-of-context-sensitive-resolution
+        freeCompilerArgs.add("-Xcontext-sensitive-resolution")
     }
 }
 
 fun versionBanner(): String {
     val versionDetails: groovy.lang.Closure<com.palantir.gradle.gitversion.VersionDetails> by extra
     return with(versionDetails()) { "$lastTag-$commitDistance-g$gitHash" }
-}
-
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
-
-////////////////////////////////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////////////////////////// cats
-////////////////////////////////////////////////////////////////////////////////////////////////////
-
-// This is hacky but it makes the AspectJ weaving only happen on debug builds.
-// Note that `apply(plugin = ...)` prevents us from configuring a filter,
-// which seems to require the unconditional syntax `plugin { id(...) }`.
-// However, the filter somehow doesn't seem to work either way, even if we simplify it to this:
-//
-//     aopWeave {
-//        filter = "ubergeek42"
-//     }
-
-val taskRequests = getGradle().startParameter.taskRequests.flatMap { it.args }
-
-if (taskRequests.isNotEmpty() && taskRequests.all { "Debug" in it }) {
-    apply(plugin = "com.ibotta.gradle.aop")
 }

@@ -4,16 +4,15 @@ package androidx.preference
 
 import android.content.Context
 import android.content.Intent
-import android.text.ClipboardManager
 import android.util.AttributeSet
 import android.util.Base64
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.DialogFragment
+import cats.err
 import com.ubergeek42.WeechatAndroid.R
+import com.ubergeek42.WeechatAndroid.copypaste.getClipboardText
 import com.ubergeek42.WeechatAndroid.utils.Utils
 import com.ubergeek42.WeechatAndroid.views.snackbar.showSnackbar
-import com.ubergeek42.cats.Kitty
-import com.ubergeek42.cats.Root
 
 
 open class FilePreference(context: Context, attrs: AttributeSet?)
@@ -49,7 +48,7 @@ open class FilePreference(context: Context, attrs: AttributeSet?)
             val message = saveData(bytes)
             if (message != null) showSnackbar(message)
         } catch (e: Exception) {
-            kitty.error("error", e)
+            err(e) { "error" }
             showSnackbar(e)
         }
     }
@@ -74,9 +73,8 @@ open class FilePreference(context: Context, attrs: AttributeSet?)
             }
 
             builder.setNegativeButton(R.string.pref__FilePreference__button_paste) { _, _ ->
-                val clipboardManager = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                val clipboardText = clipboardManager.text
-                if (!clipboardText.isNullOrEmpty()) {
+                val clipboardText = requireContext().getClipboardText()
+                if (clipboardText.isNotEmpty()) {
                     preference.saveDataAndShowSnackbar { clipboardText.toString().toByteArray() }
                 } else {
                     showSnackbar(R.string.error__pref__clipboard_empty)
@@ -86,6 +84,7 @@ open class FilePreference(context: Context, attrs: AttributeSet?)
             builder.setPositiveButton(R.string.pref__FilePreference__button_choose_file) { _, _ ->
                 val intent = Intent(Intent.ACTION_GET_CONTENT)
                 intent.setType("*/*")
+                @Suppress("DEPRECATION") // targetFragment, startActivityForResult
                 targetFragment!!.startActivityForResult(intent, requireArguments().getInt("code"))
             }
         }
@@ -94,8 +93,6 @@ open class FilePreference(context: Context, attrs: AttributeSet?)
     }
 
     companion object {
-        @Root private val kitty = Kitty.make()
-
         // a helper method that gets the original bytes from the strings
         fun getData(data: String?): ByteArray? {
             return try {

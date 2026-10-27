@@ -8,6 +8,7 @@ import android.net.Uri
 import android.text.*
 import android.widget.EditText
 import androidx.annotation.MainThread
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
@@ -17,8 +18,10 @@ import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
 import com.ubergeek42.WeechatAndroid.media.Config
-import com.ubergeek42.WeechatAndroid.media.WAGlideModule.isContextValidForGlide
+import com.ubergeek42.WeechatAndroid.media.Utils.isContextValidForGlide
 import com.ubergeek42.WeechatAndroid.utils.applicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -158,15 +161,18 @@ suspend fun getBitmapOrNull(context: Context, uri: Uri): Bitmap? =
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
-// this simply loads all images for an intent so that they are cached in glide
+// This simply loads all images for an intent so that they are cached in glide.
+// Using GlobalScope as this is this action is not tied to a single activity.
+// TODO Make sure we are not duplicating requests
+@OptIn(DelicateCoroutinesApi::class)
 fun preloadThumbnailsForIntent(intent: Intent) {
     val uris = when (intent.action) {
         Intent.ACTION_SEND -> {
-            val uri = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+            val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
             if (uri == null) null else listOf(uri)
         }
         Intent.ACTION_SEND_MULTIPLE -> {
-            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+            IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
         }
         else -> null
     }
