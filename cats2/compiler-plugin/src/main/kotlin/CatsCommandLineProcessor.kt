@@ -28,7 +28,7 @@ class CatsCommandLineProcessor : CommandLineProcessor {
 
     override fun processOption(option: AbstractCliOption, value: String, configuration: CompilerConfiguration) {
         return when (option.optionName) {
-            "processTraceAndDebugCalls" -> configuration.put(processTraceAndDebugCalls, value.toBoolean())
+            "processTraceAndDebugCalls" -> configuration.put(processTraceAndDebugCalls, value.toBooleanStrict())
             else -> throw IllegalArgumentException("Unexpected config option ${option.optionName}")
         }
     }

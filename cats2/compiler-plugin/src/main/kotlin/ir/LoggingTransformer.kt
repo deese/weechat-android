@@ -129,7 +129,7 @@ class LoggingTransformer(val pluginContext: IrPluginContext, val moduleLoggerCal
                 +injectedCall
                 +irReturn(body.expression)
             }
-            else -> throw Exception("Function annotated with @cats.Trace, etc must have ether a block or expression body")
+            else -> throw Exception("Function annotated with @cats.Trace &c must have ether a block or expression body")
         }
 
         return super.visitFunctionNew(function)

@@ -37,8 +37,6 @@ open class Line(
 ) {
     @AnyThread fun ensurePrecomputedLayout() {
         getPrecomputedLayout()
-        if (prefixSpanned == null) prefixString = getPrefixSpanned().toString()
-        if (messageSpanned == null) messageString = getMessageSpanned().toString()
     }
 
     @AnyThread fun clearPrecomputerLayoutEtc() {
@@ -73,6 +71,7 @@ open class Line(
                     .also {
                         if (SHOULD_EMOJIFY) emojify(it)
                         prefixSpanned = it
+                        prefixString = it.toString()
                     }
 
     private var messageSpanned: Spanned? = null
@@ -85,6 +84,7 @@ open class Line(
                         if (SHOULD_EMOJIFY) emojify(it)
                         linkify(it)
                         messageSpanned = it
+                        messageString = it.toString()
                     }
 
     private var precomputedLineLayout: PrecomputedLineLayout? = null

@@ -18,10 +18,6 @@ subprojects {
 
             events("skipped", "failed")
 
-            // When performing Project Clean, Android Studio spawns multiple processes
-            // if a gradle wrapper is not present in included builds.
-            // If you get an error here because of that,
-            // add an external tool that runs `$ProjectFileDir$/gradlew clean`
             addTestListener(object : TestListener {
                 override fun afterSuite(suite: TestDescriptor, result: TestResult) {
                     // print only the bottom-level test result information

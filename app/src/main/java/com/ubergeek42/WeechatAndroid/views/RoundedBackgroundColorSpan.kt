@@ -49,7 +49,7 @@ class RoundedBackgroundColorSpan(val color: Int)
  *     and drawn with an effect that automagically rounds the corners.
  *
  * TODO Support bidirectional text if there is demand.
- *   This is, for example, a run of Arabic text embedded in an English sentece.
+ *   This is, for example, a run of Arabic text embedded in an English sentence.
  *   Or, add an option to use the regular `BackgroundColorSpan`.
  *
  *   Consider the following text, with `[]` indicating a background span:
@@ -63,7 +63,7 @@ class RoundedBackgroundColorSpan(val color: Int)
  *
  *   This is currently **NOT** supported,
  *
- *   Note aslo that when gathering the rects
+ *   Note also that when gathering the rects
  *   we assume that the direction of text is the same as the direction of the paragraph.
  *   This **MIGHT NOT** be the case even if the are no changes in the directions of the text.
  *

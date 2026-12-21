@@ -20,7 +20,7 @@ import android.util.Log
  *  In this block, make sure to only use logic that can be optimized with R8.
  *  The block uses `java.lang.String` as Kotlin's `startsWith` is not optimized by R8.
  */
-@Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
+@Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN") // java.lang.String
 inline fun androidLogger(crossinline block: (packageName: java.lang.String) -> String) =
     // Both methods inlined with an R8 rule
     object : Logger {

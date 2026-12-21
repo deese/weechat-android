@@ -6,19 +6,18 @@ plugins {
 }
 
 dependencies {
+    //noinspection UseTomlInstead
     implementation("cats:android-runtime")
     implementation(project(":relay"))
 
     implementation(libs.slf4j.android)
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.legacy.support.v4)
     implementation(libs.androidx.annotation) // For @Nullable/@NonNull
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.emoji2)
     implementation(libs.androidx.preference.ktx)  // preference fragment & al
-    implementation(libs.androidx.legacy.preference.v14) // styling for the fragment
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.common.java8)
     implementation(libs.androidx.sharetarget)
     implementation(libs.material)
 
@@ -58,8 +57,8 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        versionCode = 1_11_00
-        versionName = "1.11"
+        versionCode = 1_12_00
+        versionName = "1.12"
 
         minSdk = 26
         buildConfigField("String", "VERSION_BANNER", "\"" + versionBanner() + "\"")

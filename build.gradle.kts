@@ -39,6 +39,16 @@ tasks.named<DependencyUpdatesTask>("dependencyUpdates") {
     }
 }
 
+// When performing Clean Project, if Gradle wrapper is not present in included builds,
+// Android Studio will spawn multiple Gradle daemons with different versions.
+// This is slow, may require downloads and may lead to compatibility errors.
+// To work around this, don't use Clean Project. Instead, go to Settings → Tools → External tools
+// and add a new tool running `$ProjectFileDir$/gradlew clean` in `$ProjectFileDir$`.
+//
+// While it is possible to work around this by including the Gradle wrapper &c in the included builds,
+// we would have to ensure these files are being kept in sync across the projects.
+// Symlinks could help with that, but on Windows by default Git can't create symlinks.
+// See https://issuetracker.google.com/issues/400972362
 subprojects {
     tasks.all {
         if (name == "clean") {

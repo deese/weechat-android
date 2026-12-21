@@ -33,6 +33,7 @@ import java.nio.ByteOrder;
 import java.util.Collections;
 import java.util.Set;
 
+@SuppressWarnings("unchecked") // Collections.EMPTY_SET --
 public class FontFileUtil {
     private FontFileUtil() {}  // Do not instantiate
 

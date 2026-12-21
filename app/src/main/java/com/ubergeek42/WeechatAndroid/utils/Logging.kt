@@ -4,7 +4,7 @@ import android.util.Log
 import cats.ModuleLogger
 import cats.androidLogger
 
-@Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
+@Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN", "unused") // java.lang.String, packageName
 @ModuleLogger val logger = androidLogger { packageName -> "App" }
 
 

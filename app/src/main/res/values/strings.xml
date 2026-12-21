@@ -679,7 +679,6 @@
     <string name="pref__FontPreference__failed_to_import">
         Failed to import fonts</string>
 
-
     <!-- overridden in -v29 & -v35 -->
     <string name="pref__FontPreferenceHelp__summary"><![CDATA[
         Font families and variable fonts are not supported.
