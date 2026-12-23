@@ -42,7 +42,7 @@ jobs:
 
       - name: Set version code based on git commit count
         run: |
-          versionCode=$(git rev-list HEAD --first-parent --count)
+          versionCode=$((100000 + $(git rev-list HEAD --first-parent --count)))
           sed -i "s/versionCode.*/versionCode = $versionCode/" app/build.gradle.kts
           echo Using version code: $versionCode
 
