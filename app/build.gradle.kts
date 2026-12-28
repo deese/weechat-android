@@ -103,7 +103,7 @@ android {
         create("dev") {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
-            applicationIdSuffix = ".dev"
+            applicationIdSuffix = ".deese"
             versionNameSuffix = "-dev"
             signingConfig = signingConfigs.getByName("dev")
         }
